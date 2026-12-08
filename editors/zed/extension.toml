@@ -18,6 +18,6 @@ languages = ["nftables"]
 # `rev` to a commit that contains the grammar (`git rev-parse HEAD`).
 # Before publishing, switch to the public repository URL.
 [grammars.nftables]
-repository = "https://github.com/jasperstritzke/nft-intellisense"
-rev = "REPLACE_WITH_COMMIT_SHA"
+repository = "file:///Users/jasperstritzke/dev/zed-plugins/nft-intellisense"
+rev = "023b1926c8c187e94da4f8b1f66d5033c1a4b41b"
 path = "grammars/tree-sitter-nftables"
