@@ -1,0 +1,24 @@
+{
+  "name": "tree-sitter-nftables",
+  "version": "0.1.0",
+  "description": "nftables (nft ruleset language) grammar for tree-sitter",
+  "main": "grammar.js",
+  "license": "MIT",
+  "keywords": ["tree-sitter", "parser", "nftables", "nft", "firewall"],
+  "files": ["grammar.js", "tree-sitter.json", "src/**", "queries/**"],
+  "scripts": {
+    "generate": "tree-sitter generate",
+    "test": "tree-sitter test",
+    "parse": "tree-sitter parse"
+  },
+  "devDependencies": {
+    "tree-sitter-cli": "^0.26.3"
+  },
+  "tree-sitter": [
+    {
+      "scope": "source.nft",
+      "file-types": ["nft"],
+      "highlights": "queries/highlights.scm"
+    }
+  ]
+}

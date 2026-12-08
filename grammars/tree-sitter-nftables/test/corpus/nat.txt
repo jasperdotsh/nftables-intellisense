@@ -1,0 +1,97 @@
+========================================
+nat table
+========================================
+
+table ip nat {
+    chain prerouting {
+        type nat hook prerouting priority dstnat; policy accept;
+        iifname "eth0" tcp dport 80 dnat to 192.168.1.20:8080
+        dnat ip to numgen inc mod 2 map { 0 : 192.168.1.40, 1 : 192.168.1.41 }
+    }
+
+    chain postrouting {
+        type nat hook postrouting priority srcnat; policy accept;
+        oifname $WAN_IF ip saddr $LAN_NET masquerade random,persistent
+        oifname "eth2" snat to 203.0.113.5:1024-65535
+    }
+}
+
+----------------------------------------
+
+(source_file
+  (table_declaration
+    (family)
+    (identifier)
+    (block
+      (chain_declaration
+        (identifier)
+        (block
+          (rule
+            (identifier)
+            (identifier)
+            (identifier)
+            (identifier)
+            (identifier)
+            (identifier))
+          (rule
+            (identifier)
+            (identifier))
+          (rule
+            (identifier)
+            (string)
+            (identifier)
+            (identifier)
+            (number)
+            (identifier)
+            (identifier)
+            (ipv4_address)
+            (operator)
+            (number))
+          (rule
+            (identifier)
+            (identifier)
+            (identifier)
+            (identifier)
+            (identifier)
+            (identifier)
+            (number)
+            (identifier)
+            (set_expression
+              (number)
+              (operator)
+              (ipv4_address)
+              (number)
+              (operator)
+              (ipv4_address)))))
+      (chain_declaration
+        (identifier)
+        (block
+          (rule
+            (identifier)
+            (identifier)
+            (identifier)
+            (identifier)
+            (identifier)
+            (identifier))
+          (rule
+            (identifier)
+            (identifier))
+          (rule
+            (identifier)
+            (variable)
+            (identifier)
+            (identifier)
+            (variable)
+            (identifier)
+            (identifier)
+            (identifier))
+          (rule
+            (identifier)
+            (string)
+            (identifier)
+            (identifier)
+            (ipv4_address)
+            (operator)
+            (number)
+            (operator)
+            (number)))))))

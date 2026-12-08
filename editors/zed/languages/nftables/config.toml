@@ -1,0 +1,14 @@
+name = "nftables"
+grammar = "nftables"
+path_suffixes = ["nft", "nftables"]
+first_line_pattern = '^#!.*\bnft\b'
+line_comments = ["# "]
+tab_size = 4
+word_characters = ["-"]
+autoclose_before = ";:.,=}])> \n\t\""
+brackets = [
+    { start = "{", end = "}", close = true, newline = true },
+    { start = "[", end = "]", close = true, newline = true },
+    { start = "(", end = ")", close = true, newline = true },
+    { start = "\"", end = "\"", close = true, newline = false, not_in = ["string", "comment"] },
+]

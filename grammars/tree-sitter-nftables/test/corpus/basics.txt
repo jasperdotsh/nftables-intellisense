@@ -1,0 +1,90 @@
+========================================
+Comments and shebang
+========================================
+
+#!/usr/sbin/nft -f
+# a comment with umlauts: Für über
+flush ruleset # trailing comment
+
+----------------------------------------
+
+(source_file
+  (comment)
+  (comment)
+  (command
+    (identifier)
+    (identifier))
+  (comment))
+
+========================================
+Include, define, redefine, undefine
+========================================
+
+include "/etc/nftables.d/*.nft"
+define WAN_IF = "eth0"
+define LAN_NET = 192.168.1.0/24
+define DNS = { 1.1.1.1, 9.9.9.9 }
+define ADMINS = {
+    192.168.1.10,
+    2001:db8::10
+}
+redefine WAN_IF = "eth9"
+undefine WAN_IF
+
+----------------------------------------
+
+(source_file
+  (include_statement
+    (string))
+  (define_declaration
+    (identifier)
+    (string))
+  (define_declaration
+    (identifier)
+    (ipv4_address))
+  (define_declaration
+    (identifier)
+    (set_expression
+      (ipv4_address)
+      (ipv4_address)))
+  (define_declaration
+    (identifier)
+    (set_expression
+      (ipv4_address)
+      (ipv6_address)))
+  (define_declaration
+    (identifier)
+    (string))
+  (undefine_statement
+    (identifier)))
+
+========================================
+Line continuation
+========================================
+
+add rule inet filter input \
+    tcp dport 22 accept
+
+----------------------------------------
+
+(source_file
+  (command
+    (identifier)
+    (identifier)
+    (identifier)
+    (identifier)
+    (identifier)
+    (identifier)
+    (identifier)
+    (number)
+    (identifier)))
+
+========================================
+Empty file
+========================================
+
+
+
+----------------------------------------
+
+(source_file)

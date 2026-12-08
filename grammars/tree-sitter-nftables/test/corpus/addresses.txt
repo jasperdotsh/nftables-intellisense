@@ -1,0 +1,94 @@
+========================================
+Addresses, times and numbers
+========================================
+
+table inet t {
+    chain c {
+        ip saddr 10.0.0.0/8 ip daddr 10.0.0.1-10.0.0.50 accept
+        ip6 saddr ::1 ip6 daddr fe80::/10 accept
+        ip6 daddr 2001:db8::1 ip6 saddr ff02::1:2 accept
+        ip6 daddr ::ffff:1.2.3.4 accept
+        ip6 daddr 2001:0db8:0000:0000:0000:ff00:0042:8329 accept
+        ether saddr 00:11:22:33:44:55 drop
+        meta mark set 0xff00 ct timeout 1h30m
+        meta priority set 1:1
+        tcp dport 443 dnat to [2001:db8::443]:8443
+    }
+}
+
+----------------------------------------
+
+(source_file
+  (table_declaration
+    (family)
+    (identifier)
+    (block
+      (chain_declaration
+        (identifier)
+        (block
+          (rule
+            (identifier)
+            (identifier)
+            (ipv4_address)
+            (identifier)
+            (identifier)
+            (ipv4_address)
+            (operator)
+            (ipv4_address)
+            (identifier))
+          (rule
+            (identifier)
+            (identifier)
+            (ipv6_address)
+            (identifier)
+            (identifier)
+            (ipv6_address)
+            (identifier))
+          (rule
+            (identifier)
+            (identifier)
+            (ipv6_address)
+            (identifier)
+            (identifier)
+            (ipv6_address)
+            (identifier))
+          (rule
+            (identifier)
+            (identifier)
+            (ipv6_address)
+            (identifier))
+          (rule
+            (identifier)
+            (identifier)
+            (ipv6_address)
+            (identifier))
+          (rule
+            (identifier)
+            (identifier)
+            (mac_address)
+            (identifier))
+          (rule
+            (identifier)
+            (identifier)
+            (identifier)
+            (number)
+            (identifier)
+            (identifier)
+            (time))
+          (rule
+            (identifier)
+            (identifier)
+            (identifier)
+            (number)
+            (operator)
+            (number))
+          (rule
+            (identifier)
+            (identifier)
+            (number)
+            (identifier)
+            (identifier)
+            (bracketed_expression
+              (ipv6_address))
+            (operator)
+            (number)))))))

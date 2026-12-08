@@ -1,0 +1,23 @@
+id = "nftables"
+name = "nftables"
+version = "0.1.0"
+schema_version = 1
+authors = ["Jasper Stritzke <claude@jasper.sh>"]
+description = "nftables (nft) support: syntax highlighting, completion, hover docs, diagnostics, navigation and formatting"
+repository = "https://github.com/jasperstritzke/nft-intellisense"
+
+[language_servers.nft-language-server]
+name = "nft Language Server"
+languages = ["nftables"]
+
+[language_servers.nft-language-server.language_ids]
+"nftables" = "nftables"
+
+# The grammar lives in this monorepo under grammars/tree-sitter-nftables.
+# For local development, point `repository` at your checkout (file://) and set
+# `rev` to a commit that contains the grammar (`git rev-parse HEAD`).
+# Before publishing, switch to the public repository URL.
+[grammars.nftables]
+repository = "https://github.com/jasperstritzke/nft-intellisense"
+rev = "REPLACE_WITH_COMMIT_SHA"
+path = "grammars/tree-sitter-nftables"

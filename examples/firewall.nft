@@ -1,0 +1,226 @@
+#!/usr/sbin/nft -f
+#
+# Example stateful firewall for a router / server.
+# Exercises a large part of the nft syntax.
+
+flush ruleset
+
+include "/etc/nftables.d/*.nft"
+
+define WAN_IF = "eth0"
+define LAN_IF = "eth1"
+define LAN_NET = 192.168.1.0/24
+define LAN_NET6 = fd00:1234::/64
+define DNS_SERVERS = { 1.1.1.1, 9.9.9.9 }
+define ADMIN_HOSTS = {
+    192.168.1.10,
+    192.168.1.11,  # laptop
+    2001:db8::10
+}
+define WEB_PORTS = { http, https, 8080-8090 }
+redefine WEB_PORTS = { 80, 443 }
+
+table inet filter {
+    comment "main filter table"
+
+    set blocklist {
+        type ipv4_addr
+        flags interval, timeout
+        timeout 1h
+        size 65535
+        policy memory
+        auto-merge
+        counter
+        comment "dynamically blocked hosts"
+        elements = {
+            203.0.113.0/24,
+            198.51.100.7 timeout 30m,
+            10.0.0.1-10.0.0.50
+        }
+    }
+
+    set blocklist6 {
+        type ipv6_addr; flags interval;
+        elements = { 2001:db8:dead::/48, fe80::/10, ::1 }
+    }
+
+    set ssh_ratelimit {
+        typeof ip saddr
+        flags dynamic, timeout
+        timeout 10m
+    }
+
+    map icmp_verdicts {
+        typeof icmp type : verdict
+        elements = {
+            echo-request : accept,
+            destination-unreachable : accept,
+            time-exceeded : accept
+        }
+    }
+
+    counter dropped_input {
+        comment "packets dropped in input"
+    }
+
+    quota monthly_quota {
+        over 500 gbytes used 0 bytes
+    }
+
+    limit lim_icmp {
+        rate 10/second burst 20 packets
+    }
+
+    ct helper ftp-standard {
+        type "ftp" protocol tcp
+        l3proto inet
+    }
+
+    ct timeout tcp-short {
+        protocol tcp; l3proto ip
+        policy = { established : 120, close : 10 }
+    }
+
+    flowtable ft {
+        hook ingress priority filter
+        devices = { eth0, eth1 }
+        flags offload
+    }
+
+    chain input {
+        type filter hook input priority filter; policy drop;
+
+        iif lo accept comment "loopback"
+        ct state invalid counter drop
+        ct state { established, related } accept
+        ct state vmap { established : accept, related : accept, invalid : drop }
+
+        ip saddr @blocklist counter name dropped_input drop
+        ip6 saddr @blocklist6 drop
+
+        # ICMP / ICMPv6
+        meta l4proto icmp icmp type vmap @icmp_verdicts
+        ip6 nexthdr ipv6-icmp icmpv6 type {
+            nd-neighbor-solicit, nd-neighbor-advert,
+            nd-router-advert, echo-request
+        } limit name lim_icmp accept
+
+        # SSH with brute-force protection
+        tcp dport 22 ct state new \
+            add @ssh_ratelimit { ip saddr limit rate over 3/minute burst 5 packets } \
+            log prefix "SSH flood: " level warn drop
+        tcp dport ssh ip saddr $ADMIN_HOSTS accept
+        tcp dport $WEB_PORTS ct state new accept
+        udp dport 53 ip saddr $LAN_NET accept
+        meta l4proto { tcp, udp } th dport 53 iifname $LAN_IF accept
+        tcp flags & (fin | syn | rst | ack) == syn tcp option maxseg size 1-500 drop
+        tcp flags syn / fin,syn,rst,ack meter synflood size 65535 { ip saddr limit rate 25/second } accept
+        ip6 saddr fe80::/10 udp dport dhcpv6-client accept
+        ip6 daddr ff02::1:2 udp dport 547 accept
+        ip daddr != 127.0.0.0/8 ip saddr 127.0.0.0/8 drop
+        ip ttl < 2 drop
+        meta pkttype { broadcast, multicast } limit rate 5 mbytes/second accept
+        ether saddr 00:11:22:33:44:55 drop
+        @nh,0,8 0x45 counter
+        fib daddr type != local drop
+        ip dscp cs1 meta priority set 1:1
+
+        log prefix "INPUT DROP: " flags all counter
+        reject with icmpx type admin-prohibited
+    }
+
+    chain forward {
+        type filter hook forward priority 0
+        policy drop
+
+        meta l4proto { tcp, udp } flow add @ft
+        ct state established,related accept
+        ct status dnat accept
+        iifname $LAN_IF oifname $WAN_IF ct state new accept
+        iifname vmap { "eth1" : jump lan_forward, "wg0" : goto vpn_forward }
+        tcp flags syn tcp option maxseg size set rt mtu
+        ip protocol . th dport { tcp . 22, udp . 51820 } accept
+        counter reject with tcp reset
+    }
+
+    chain lan_forward {
+        ip daddr $DNS_SERVERS udp dport 53 accept
+        ip6 saddr $LAN_NET6 accept
+        return
+    }
+
+    chain vpn_forward {
+        meta mark set 0x00000010 ct mark set meta mark
+        queue num 0-3 bypass,fanout
+        continue
+    }
+
+    chain output {
+        type filter hook output priority filter; policy accept;
+        meta skuid 1000 meta nftrace set 1
+        ip daddr { 10.0.0.0/8, 172.16.0.0/12 } counter accept
+    }
+}
+
+table ip nat {
+    map port_forward {
+        type inet_service : ipv4_addr . inet_service
+        elements = { 2222 : 192.168.1.20 . 22, 8443 : 192.168.1.30 . 443 }
+    }
+
+    chain prerouting {
+        type nat hook prerouting priority dstnat; policy accept;
+        iifname "eth0" tcp dport 80 dnat to 192.168.1.20:8080
+        iifname "eth0" dnat to tcp dport map @port_forward
+        dnat ip to numgen inc mod 2 map { 0 : 192.168.1.40, 1 : 192.168.1.41 }
+        tcp dport 2200 redirect to :22
+    }
+
+    chain postrouting {
+        type nat hook postrouting priority srcnat + 10; policy accept;
+        oifname $WAN_IF ip saddr $LAN_NET masquerade random,persistent
+        oifname "eth2" snat to 203.0.113.5:1024-65535
+    }
+}
+
+table ip6 nat6 {
+    chain prerouting {
+        type nat hook prerouting priority -100
+        tcp dport 443 dnat to [2001:db8::443]:8443
+    }
+}
+
+table netdev ingress_filter {
+    chain ingress {
+        type filter hook ingress device "eth0" priority -500; policy accept;
+        ip frag-off & 0x1fff != 0 counter drop
+        ether type arp accept
+        vlan id 100 meta mark set 100
+        ip saddr { 0.0.0.0/8, 169.254.0.0/16, 224.0.0.0/3 } drop
+    }
+}
+
+table bridge br_filter {
+    chain forward {
+        type filter hook forward priority 0; policy accept;
+        ether type vlan vlan id { 10, 20 } accept
+    }
+}
+
+table arp arp_filter {
+    chain input {
+        type filter hook input priority 0; policy accept;
+        arp operation request accept
+    }
+}
+
+# CLI-style commands
+add table inet extra
+add chain inet extra input { type filter hook input priority 10 ; policy accept ; }
+add rule inet filter input tcp dport 22 accept
+insert rule inet filter input position 5 ip saddr 10.0.0.5 drop
+add element inet filter blocklist { 192.0.2.1, 192.0.2.2 timeout 5m }
+delete rule inet filter input handle 42
+list ruleset
+chain inet extra forward { type filter hook forward priority 0; }
+undefine LAN_IF

@@ -1,0 +1,32 @@
+#!/usr/sbin/nft -f
+
+table ip my_lb {
+    chain prerouting {
+        type nat hook prerouting priority dstnat; policy accept;
+
+        # Traffic an 10.96.0.10:80 per Zufallszahl (0, 1 oder 2) auf Backends verteilen
+        ip daddr 10.96.0.10 tcp dport 80 dnat to numgen random mod 3 map { \
+            0 : 10.244.1.2 . 8080, \
+            1 : 10.244.1.3 . 8080, \
+            2 : 10.244.1.4 . 8080  \
+        }
+    }
+
+    chain output {
+        type nat hook output priority -100; policy accept;
+
+        # Für lokalen Traffic direkt vom Host selbst
+        ip daddr 10.96.0.10 tcp dport 80 dnat to numgen random mod 3 map { \
+            0 : 10.244.1.2 . 8080, \
+            1 : 10.244.1.3 . 8080, \
+            2 : 10.244.1.4 . 8080  \
+        }
+    }
+
+    chain postrouting {
+        type nat hook postrouting priority srcnat; policy accept;
+
+        # Antwortpakete über diesen Host zurückrouten
+        ip daddr 10.244.1.0/24 tcp dport 8080 masquerade
+    }
+}

@@ -1,0 +1,75 @@
+========================================
+CLI-style commands
+========================================
+
+add table inet filter
+add chain inet filter input { type filter hook input priority 0 ; }
+add rule inet filter input tcp dport 22 accept
+add element inet filter blocklist { 192.0.2.1, 192.0.2.2 }
+delete rule inet filter input handle 42
+list ruleset
+chain inet filter forward { type filter hook forward priority 0; }
+
+----------------------------------------
+
+(source_file
+  (command
+    (identifier)
+    (identifier)
+    (identifier)
+    (identifier))
+  (command
+    (identifier)
+    (identifier)
+    (identifier)
+    (identifier)
+    (identifier)
+    (set_expression
+      (identifier)
+      (identifier)
+      (identifier)
+      (identifier)
+      (identifier)
+      (number)))
+  (command
+    (identifier)
+    (identifier)
+    (identifier)
+    (identifier)
+    (identifier)
+    (identifier)
+    (identifier)
+    (number)
+    (identifier))
+  (command
+    (identifier)
+    (identifier)
+    (identifier)
+    (identifier)
+    (identifier)
+    (set_expression
+      (ipv4_address)
+      (ipv4_address)))
+  (command
+    (identifier)
+    (identifier)
+    (identifier)
+    (identifier)
+    (identifier)
+    (identifier)
+    (number))
+  (command
+    (identifier)
+    (identifier))
+  (chain_declaration
+    (family)
+    (identifier)
+    (identifier)
+    (block
+      (rule
+        (identifier)
+        (identifier)
+        (identifier)
+        (identifier)
+        (identifier)
+        (number)))))

@@ -1,0 +1,68 @@
+========================================
+netdev ingress chain
+========================================
+
+table netdev ingress_filter {
+    chain ingress {
+        type filter hook ingress device "eth0" priority -500; policy accept;
+        ip frag-off & 0x1fff != 0 counter drop
+        ether type arp accept
+    }
+
+    flowtable ft {
+        hook ingress priority filter
+        devices = { eth0, eth1 }
+    }
+}
+
+----------------------------------------
+
+(source_file
+  (table_declaration
+    (family)
+    (identifier)
+    (block
+      (chain_declaration
+        (identifier)
+        (block
+          (rule
+            (identifier)
+            (identifier)
+            (identifier)
+            (identifier)
+            (identifier)
+            (string)
+            (identifier)
+            (operator)
+            (number))
+          (rule
+            (identifier)
+            (identifier))
+          (rule
+            (identifier)
+            (identifier)
+            (operator)
+            (number)
+            (operator)
+            (number)
+            (identifier)
+            (identifier))
+          (rule
+            (identifier)
+            (identifier)
+            (identifier)
+            (identifier))))
+      (flowtable_declaration
+        (identifier)
+        (block
+          (property
+            (identifier)
+            (identifier)
+            (identifier)
+            (identifier))
+          (property
+            (identifier)
+            (operator)
+            (set_expression
+              (identifier)
+              (identifier))))))))

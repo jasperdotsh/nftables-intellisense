@@ -1,0 +1,154 @@
+========================================
+Named sets and maps
+========================================
+
+table inet filter {
+    set blocklist {
+        type ipv4_addr
+        flags interval, timeout
+        timeout 1h
+        size 65535
+        auto-merge
+        elements = {
+            203.0.113.0/24,
+            198.51.100.7 timeout 30m
+        }
+    }
+
+    set s2 { typeof ip saddr . tcp dport; flags dynamic; }
+
+    map icmp_verdicts {
+        type icmp_type : verdict
+        elements = { echo-request : accept, time-exceeded : drop }
+    }
+}
+
+----------------------------------------
+
+(source_file
+  (table_declaration
+    (family)
+    (identifier)
+    (block
+      (set_declaration
+        (identifier)
+        (block
+          (property
+            (identifier)
+            (identifier))
+          (property
+            (identifier)
+            (identifier)
+            (identifier))
+          (property
+            (identifier)
+            (time))
+          (property
+            (identifier)
+            (number))
+          (property
+            (identifier))
+          (property
+            (identifier)
+            (operator)
+            (set_expression
+              (ipv4_address)
+              (ipv4_address)
+              (identifier)
+              (time)))))
+      (set_declaration
+        (identifier)
+        (block
+          (property
+            (identifier)
+            (identifier)
+            (identifier)
+            (operator)
+            (identifier)
+            (identifier))
+          (property
+            (identifier)
+            (identifier))))
+      (map_declaration
+        (identifier)
+        (block
+          (property
+            (identifier)
+            (identifier)
+            (operator)
+            (identifier))
+          (property
+            (identifier)
+            (operator)
+            (set_expression
+              (identifier)
+              (operator)
+              (identifier)
+              (identifier)
+              (operator)
+              (identifier))))))))
+
+========================================
+Stateful objects
+========================================
+
+table inet filter {
+    counter dropped { comment "dropped packets" }
+    quota q { over 500 gbytes }
+    limit lim { rate 10/second }
+    ct helper ftp-standard {
+        type "ftp" protocol tcp
+        l3proto inet
+    }
+    secmark sshtag { "system_u:object_r:ssh_server_packet_t:s0" }
+}
+
+----------------------------------------
+
+(source_file
+  (table_declaration
+    (family)
+    (identifier)
+    (block
+      (object_declaration
+        (object_kind)
+        (identifier)
+        (block
+          (property
+            (identifier)
+            (string))))
+      (object_declaration
+        (object_kind)
+        (identifier)
+        (block
+          (property
+            (identifier)
+            (number)
+            (identifier))))
+      (object_declaration
+        (object_kind)
+        (identifier)
+        (block
+          (property
+            (identifier)
+            (number)
+            (operator)
+            (identifier))))
+      (object_declaration
+        (object_kind)
+        (identifier)
+        (block
+          (property
+            (identifier)
+            (string)
+            (identifier)
+            (identifier))
+          (property
+            (identifier)
+            (identifier))))
+      (object_declaration
+        (object_kind)
+        (identifier)
+        (block
+          (property
+            (string)))))))

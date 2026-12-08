@@ -1,0 +1,238 @@
+========================================
+inet filter table
+========================================
+
+table inet filter {
+    chain input {
+        type filter hook input priority filter; policy drop;
+
+        iif lo accept comment "loopback"
+        ct state invalid counter drop
+        ct state { established, related } accept
+        ip saddr @blocklist drop
+        ip6 nexthdr ipv6-icmp icmpv6 type {
+            nd-neighbor-solicit, nd-neighbor-advert,
+            echo-request
+        } accept
+        tcp dport ssh ip saddr $ADMINS accept
+        tcp flags & (fin | syn | rst | ack) == syn drop
+        meta l4proto { tcp, udp } th dport 53 accept
+        limit rate 10/second burst 20 packets accept
+        limit rate over 5 mbytes/second drop
+        log prefix "INPUT DROP: " level info flags all
+        counter reject with icmpx type admin-prohibited
+    }
+
+    chain forward {
+        type filter hook forward priority 0
+        policy drop
+        ct state vmap { established : accept, related : accept, invalid : drop }
+        iifname vmap { "eth1" : jump lan, "wg0" : goto vpn }
+    }
+
+    chain output {
+        type filter hook output priority filter + 10; policy accept;
+    }
+}
+
+----------------------------------------
+
+(source_file
+  (table_declaration
+    (family)
+    (identifier)
+    (block
+      (chain_declaration
+        (identifier)
+        (block
+          (rule
+            (identifier)
+            (identifier)
+            (identifier)
+            (identifier)
+            (identifier)
+            (identifier))
+          (rule
+            (identifier)
+            (identifier))
+          (rule
+            (identifier)
+            (identifier)
+            (identifier)
+            (identifier)
+            (string))
+          (rule
+            (identifier)
+            (identifier)
+            (identifier)
+            (identifier)
+            (identifier))
+          (rule
+            (identifier)
+            (identifier)
+            (set_expression
+              (identifier)
+              (identifier))
+            (identifier))
+          (rule
+            (identifier)
+            (identifier)
+            (set_reference)
+            (identifier))
+          (rule
+            (identifier)
+            (identifier)
+            (identifier)
+            (identifier)
+            (identifier)
+            (set_expression
+              (identifier)
+              (identifier)
+              (identifier))
+            (identifier))
+          (rule
+            (identifier)
+            (identifier)
+            (identifier)
+            (identifier)
+            (identifier)
+            (variable)
+            (identifier))
+          (rule
+            (identifier)
+            (identifier)
+            (operator)
+            (parenthesized_expression
+              (identifier)
+              (operator)
+              (identifier)
+              (operator)
+              (identifier)
+              (operator)
+              (identifier))
+            (operator)
+            (identifier)
+            (identifier))
+          (rule
+            (identifier)
+            (identifier)
+            (set_expression
+              (identifier)
+              (identifier))
+            (identifier)
+            (identifier)
+            (number)
+            (identifier))
+          (rule
+            (identifier)
+            (identifier)
+            (number)
+            (operator)
+            (identifier)
+            (identifier)
+            (number)
+            (identifier)
+            (identifier))
+          (rule
+            (identifier)
+            (identifier)
+            (identifier)
+            (number)
+            (identifier)
+            (identifier))
+          (rule
+            (identifier)
+            (identifier)
+            (string)
+            (identifier)
+            (identifier)
+            (identifier)
+            (identifier))
+          (rule
+            (identifier)
+            (identifier)
+            (identifier)
+            (identifier)
+            (identifier)
+            (identifier))))
+      (chain_declaration
+        (identifier)
+        (block
+          (rule
+            (identifier)
+            (identifier)
+            (identifier)
+            (identifier)
+            (identifier)
+            (number))
+          (rule
+            (identifier)
+            (identifier))
+          (rule
+            (identifier)
+            (identifier)
+            (identifier)
+            (set_expression
+              (identifier)
+              (operator)
+              (identifier)
+              (identifier)
+              (operator)
+              (identifier)
+              (identifier)
+              (operator)
+              (identifier)))
+          (rule
+            (identifier)
+            (identifier)
+            (set_expression
+              (string)
+              (operator)
+              (identifier)
+              (identifier)
+              (string)
+              (operator)
+              (identifier)
+              (identifier)))))
+      (chain_declaration
+        (identifier)
+        (block
+          (rule
+            (identifier)
+            (identifier)
+            (identifier)
+            (identifier)
+            (identifier)
+            (identifier)
+            (operator)
+            (number))
+          (rule
+            (identifier)
+            (identifier)))))))
+
+========================================
+Single-line nested table
+========================================
+
+table inet f { chain input { type filter hook input priority 0; policy accept; } }
+
+----------------------------------------
+
+(source_file
+  (table_declaration
+    (family)
+    (identifier)
+    (block
+      (chain_declaration
+        (identifier)
+        (block
+          (rule
+            (identifier)
+            (identifier)
+            (identifier)
+            (identifier)
+            (identifier)
+            (number))
+          (rule
+            (identifier)
+            (identifier)))))))

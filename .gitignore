@@ -1,0 +1,8 @@
+node_modules/
+dist/
+target/
+*.wasm
+.DS_Store
+editors/zed/grammars/
+grammars/tree-sitter-nftables/node_modules/
+grammars/tree-sitter-nftables/build/
