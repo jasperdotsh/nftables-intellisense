@@ -46,6 +46,8 @@ test("validates base chains", () => {
   assert.deepEqual(errors("table ip t {\n chain c {\n  policy drop\n }\n jump c\n}\n").slice(0, 1), ["3:policy-on-regular-chain"]);
   assert.deepEqual(errors("table bridge t {\n chain c {\n  type filter hook input priority mangle;\n }\n}\n"), ["3:invalid-priority"]);
   assert.deepEqual(errors("table ip t {\n chain c {\n  type filter hook input priority filter + 10; policy drop;\n }\n}\n"), []);
+  assert.deepEqual(errors('table netdev t {\n chain c {\n  type filter hook ingress devices = { "eth0", "tap1" } priority filter; policy accept;\n }\n}\n'), []);
+  assert.deepEqual(errors("table netdev t {\n chain c {\n  type filter hook ingress device eth0 priority 0;\n }\n}\n"), []);
 });
 
 test("resolves variables, sets and chains", () => {

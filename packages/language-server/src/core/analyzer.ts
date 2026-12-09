@@ -390,7 +390,17 @@ export function analyze(text: string, uri: string, options: AnalyzeOptions = {})
             case "devices": {
               setInfo(t, docFor(CHAIN_BODY_KEYWORDS, "devices"));
               hasDevice = true;
-              i = ts.length;
+              // Skip `= { eth0, tap1 }` (or `= $var`); `priority` may follow on the same line.
+              let j = i + 1;
+              if (ts[j]?.text === "=") j++;
+              if (ts[j]?.kind === "lbrace") {
+                let depth = 0;
+                for (; j < ts.length; j++) {
+                  if (ts[j].kind === "lbrace") depth++;
+                  else if (ts[j].kind === "rbrace" && --depth === 0) break;
+                }
+              }
+              i = j;
               break;
             }
             case "priority": {
