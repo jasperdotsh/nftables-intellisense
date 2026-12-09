@@ -48,7 +48,8 @@ export interface HoverInfo {
 }
 
 export interface RuleSink {
-  diagnostic(token: Token, message: string, severity: DiagnosticSeverity, code: string, suggestions?: string[]): void;
+  /** Reports a problem on `token` (or on the span `token`..`endToken`). */
+  diagnostic(token: Token, message: string, severity: DiagnosticSeverity, code: string, suggestions?: string[], endToken?: Token): void;
   info(token: Token, info: HoverInfo): void;
   chainRef(token: Token): void;
 }
@@ -545,16 +546,19 @@ class Walker {
       this.sink.diagnostic(t, `Missing value for '${label}' before '${t.text}'`, DiagnosticSeverity.Error, "missing-value");
       return;
     }
+    const start = this.i;
+    let commaList = false;
     this.primary(field);
     for (;;) {
       if (this.atEnd) {
         // `ct state established,` → still a value; otherwise statements may follow.
         const last = this.ts[this.ts.length - 1];
         if (this.complete && last.kind === "op" && VALUE_JOIN_OPS.has(last.text)) throw new End({ kind: "value", field, label }, false);
-        return;
+        break;
       }
       const n = this.peek()!;
       if (n.kind === "op" && VALUE_JOIN_OPS.has(n.text) || n.kind === "op" && BIN_OPS.has(n.text)) {
+        if (n.text === ",") commaList = true;
         this.i++;
         this.need({ kind: "value", field, label }, `value after '${n.text}'`);
         this.primary(n.text === "." ? undefined : field);
@@ -564,8 +568,37 @@ class Walker {
         this.map();
         continue;
       }
-      return;
+      break;
     }
+    if (commaList && field && !field.bitmask) this.reportBracelessList(start, this.i, field, label);
+  }
+
+  /**
+   * `tcp dport 22,80` is only valid for bitmask types (`ct state a,b`, `tcp flags a,b`).
+   * Everything else needs an anonymous set: `tcp dport { 22, 80 }`.
+   */
+  reportBracelessList(start: number, end: number, field: FieldDoc, label: string): void {
+    const tokens = this.ts.slice(start, end);
+    const items: string[] = [];
+    let cur = "";
+    for (const t of tokens) {
+      if (t.kind === "op" && t.text === ",") {
+        items.push(cur);
+        cur = "";
+      } else {
+        cur += (cur && t.spaceBefore ? " " : "") + t.text;
+      }
+    }
+    items.push(cur);
+    const fix = `{ ${items.join(", ")} }`;
+    this.sink.diagnostic(
+      tokens[0],
+      `Lists without braces only work for bitmask types like 'ct state' or 'tcp flags'. Use a set: '${label} ${fix}'`,
+      DiagnosticSeverity.Error,
+      "braceless-list",
+      [fix],
+      tokens[tokens.length - 1],
+    );
   }
 
   primary(field: FieldDoc | undefined): void {

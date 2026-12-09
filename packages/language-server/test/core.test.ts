@@ -102,6 +102,19 @@ test("completion: root, table, chain properties", () => {
   assert.deepEqual(labels("table ip f {\n chain c {\n  policy |\n }\n}"), ["accept", "drop"]);
 });
 
+test("completion inside block headers", () => {
+  assert.deepEqual(labels("table i| hello {\n}\n"), ["ip", "ip6", "inet", "arp", "bridge", "netdev"]);
+  assert.deepEqual(labels("table inet h| {\n}\n"), []);
+  assert.deepEqual(labels("table inet hello {\n  chain i| {\n  }\n}\n"), []);
+  assert.deepEqual(labels("table inet hello {\n  set s|x {\n    type ipv4_addr\n  }\n}\n"), []);
+  assert.ok(!labels("table inet hello {\n  chain c| {\n  }\n}\n").includes("insert"));
+
+  // Existing tables are still offered when re-declaring (extending) a table elsewhere.
+  assert.deepEqual(labels("table inet hello {\n}\ntable inet |"), ["hello"]);
+  assert.deepEqual(labels("table inet hello {\n}\ntable inet h| {\n}\n"), ["hello"]);
+  assert.ok(labels("table filter {\n}\ntable |").includes("filter"));
+});
+
 test("completion: rules", () => {
   const tcp = labels("table ip f {\n chain c {\n  tcp |\n }\n}");
   assert.ok(tcp.includes("dport") && tcp.includes("flags"));
@@ -183,4 +196,19 @@ test("format", () => {
   assert.equal(format(input, { insertSpaces: false, tabSize: 4 }), expected);
   assert.equal(format(expected, { insertSpaces: false, tabSize: 4 }), expected);
   assert.equal(format("ip saddr 1.2.3.4 \\\ntcp dport 22 accept\n", { insertSpaces: true, tabSize: 2 }), "ip saddr 1.2.3.4 \\\n  tcp dport 22 accept\n");
+});
+
+test("comma lists without braces only for bitmask types (matches real nft)", () => {
+  const rule = (r: string) => `table inet f {\n chain input {\n  type filter hook input priority filter; policy drop;\n  ${r}\n }\n}\n`;
+  // Accepted by nft 1.1.7
+  for (const ok of ["ct state established,related accept", "tcp flags syn,ack accept", "tcp dport { 20, 80, 443 } accept", "ct state new tcp dport 20-25 accept"]) {
+    assert.deepEqual(errors(rule(ok)), [], ok);
+  }
+  // Rejected by nft 1.1.7 ("Basetype of type ... is not bitmask")
+  for (const bad of ["tcp dport 20,80,443 accept", "ip saddr 1.1.1.1,2.2.2.2 accept", "meta l4proto tcp,udp accept", "icmp type echo-request,echo-reply accept", 'iifname "lo","eth0" accept']) {
+    assert.deepEqual(errors(rule(bad)), ["4:braceless-list"], bad);
+  }
+  const d = analyze(rule("ct state new tcp dport 20,80,443 accept"), "file:///t.nft").diagnostics.find((x) => x.code === "braceless-list")!;
+  assert.deepEqual(d.suggestions, ["{ 20, 80, 443 }"]);
+  assert.deepEqual([d.range.start.character, d.range.end.character], [25, 34]);
 });

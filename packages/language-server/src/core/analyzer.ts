@@ -184,7 +184,8 @@ export function analyze(text: string, uri: string, options: AnalyzeOptions = {})
   };
 
   const makeSink = (table: string | undefined): RuleSink => ({
-    diagnostic: (t, message, severity, code, suggestions) => diag(t.range, message, severity, code, suggestions),
+    diagnostic: (t, message, severity, code, suggestions, end) =>
+      diag(end ? { start: t.range.start, end: end.range.end } : t.range, message, severity, code, suggestions),
     info: (t, i) => info.set(t, i),
     chainRef: (t) => chainRefs.push({ token: t, table }),
   });

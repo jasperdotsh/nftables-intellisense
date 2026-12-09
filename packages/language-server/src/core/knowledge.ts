@@ -16,6 +16,8 @@ export interface FieldDoc extends Doc {
   strictValues?: boolean;
   /** Data type name, informational. */
   type?: string;
+  /** Bitmask types accept comma lists without braces (`ct state established,related`). */
+  bitmask?: boolean;
 }
 
 export interface ProtocolDoc extends Doc {
@@ -412,7 +414,7 @@ export const PROTOCOLS: readonly ProtocolDoc[] = [
       { name: "ackseq", doc: "Acknowledgement number." },
       { name: "doff", doc: "Data offset." },
       { name: "reserved", doc: "Reserved area." },
-      { name: "flags", type: "tcp_flag", doc: "TCP flags. Compare with a mask: `tcp flags & (syn|ack) == syn`, or `tcp flags syn / syn,ack`.", values: TCP_FLAGS, strictValues: true },
+      { name: "flags", type: "tcp_flag", bitmask: true, doc: "TCP flags. Compare with a mask: `tcp flags & (syn|ack) == syn`, or `tcp flags syn / syn,ack`.", values: TCP_FLAGS, strictValues: true },
       { name: "window", doc: "Window." },
       { name: "checksum", doc: "Checksum." },
       { name: "urgptr", doc: "Urgent pointer." },
@@ -579,13 +581,13 @@ export const UNQUALIFIED_META: ReadonlySet<string> = new Set([
 ]);
 
 export const CT_KEYS: readonly FieldDoc[] = [
-  { name: "state", type: "ct_state", doc: "Conntrack state of the packet.", values: CT_STATES, strictValues: true, example: "ct state established,related accept" },
+  { name: "state", type: "ct_state", bitmask: true, doc: "Conntrack state of the packet.", values: CT_STATES, strictValues: true, example: "ct state established,related accept" },
   { name: "direction", type: "ct_dir", doc: "Conntrack direction.", values: ["original", "reply"], strictValues: true },
-  { name: "status", type: "ct_status", doc: "Conntrack status.", values: CT_STATUS, strictValues: true },
+  { name: "status", type: "ct_status", bitmask: true, doc: "Conntrack status.", values: CT_STATUS, strictValues: true },
   { name: "mark", type: "mark", doc: "Connection mark." },
   { name: "expiration", type: "time", doc: "Connection expiration time." },
   { name: "helper", doc: "Helper associated with the connection, e.g. `ct helper \"ftp\"`." },
-  { name: "label", type: "ct_label", doc: "Connection label bitmap." },
+  { name: "label", type: "ct_label", bitmask: true, doc: "Connection label bitmap." },
   { name: "l3proto", type: "nf_proto", doc: "Layer 3 protocol of the connection." },
   { name: "saddr", doc: "Source address of the connection for the given direction (`ct original saddr`)." },
   { name: "daddr", doc: "Destination address of the connection for the given direction." },
@@ -598,7 +600,7 @@ export const CT_KEYS: readonly FieldDoc[] = [
   { name: "zone", doc: "Conntrack zone." },
   { name: "count", doc: "Number of current connections, e.g. `ct count over 20 reject`." },
   { name: "id", doc: "Connection id." },
-  { name: "event", doc: "Conntrack event mask (`ct event set new,related`)." },
+  { name: "event", bitmask: true, doc: "Conntrack event mask (`ct event set new,related`)." },
   { name: "timeout", doc: "Assign a ct timeout object (`ct timeout set \"name\"`)." },
   { name: "expectation", doc: "Assign a ct expectation object." },
   { name: "original", doc: "Direction qualifier: original direction." },

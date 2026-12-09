@@ -240,6 +240,18 @@ function blockAt(nodes: Node[], pos: Position): Block | null {
   return null;
 }
 
+/** Finds a block whose header (the part before `{`) contains the position. */
+function headerAt(nodes: Node[], pos: Position): Block | undefined {
+  for (const n of nodes) {
+    if (n.type !== "block") continue;
+    if (comparePositions(n.header[0].range.start, pos) < 0 && comparePositions(pos, n.open.range.start) <= 0) return n;
+    const afterOpen = comparePositions(n.open.range.end, pos) <= 0;
+    const beforeClose = !n.close || comparePositions(pos, n.close.range.start) <= 0;
+    if (afterOpen && beforeClose) return headerAt(n.body, pos);
+  }
+  return undefined;
+}
+
 function statementAt(nodes: Node[], pos: Position): Statement | undefined {
   for (const n of nodes) {
     if (n.type !== "statement") continue;
@@ -267,13 +279,16 @@ export function complete(a: Analysis, pos: Position, triggerCharacter?: string):
 
   if (prefixTok?.kind === "variable") return { items: variableItems(a, pos), prefixStart };
 
-  const block = blockAt(a.parsed.nodes, pos);
+  // Inside a block header (`table i| hello {`): complete the header like a
+  // statement of the enclosing context.
+  const header = headerAt(a.parsed.nodes, pos);
+  const block = header ? header.parent : blockAt(a.parsed.nodes, pos);
   const ctx: Context = block ? block.kind : "root";
   const table = block ? tableKey(block.family, block.tableName) : undefined;
-  const stmt = statementAt(block ? block.body : a.parsed.nodes, pos);
-  const before = stmt ? stmt.tokens.filter((t) => comparePositions(t.range.end, prefixStart) <= 0 && t !== prefixTok) : [];
+  const stmtTokens = header ? header.header : statementAt(block ? block.body : a.parsed.nodes, pos)?.tokens;
+  const before = stmtTokens ? stmtTokens.filter((t) => comparePositions(t.range.end, prefixStart) <= 0 && t !== prefixTok) : [];
 
-  let items = completeIn(ctx, block, before, a, table, pos);
+  let items = completeIn(ctx, block, before, a, table, pos, header);
   if (prefixTok?.kind === "setref") items = items.filter((i) => i.kind === "set").length ? items.filter((i) => i.kind === "set") : setItems(a, table);
   // Typing a space after a finished statement should not pop up the generic list.
   if (triggerCharacter === " " && before.length > 0 && items.length > 40) items = [];
@@ -284,7 +299,7 @@ function lastWord(ts: Token[]): string | undefined {
   return ts.length ? ts[ts.length - 1].text : undefined;
 }
 
-function completeIn(ctx: Context, block: Block | null, before: Token[], a: Analysis, table: string | undefined, pos: Position): CompletionItem[] {
+function completeIn(ctx: Context, block: Block | null, before: Token[], a: Analysis, table: string | undefined, pos: Position, editing?: Block): CompletionItem[] {
   const first = before[0]?.text;
   const last = lastWord(before);
   const family = block?.family ?? "ip";
@@ -295,7 +310,7 @@ function completeIn(ctx: Context, block: Block | null, before: Token[], a: Analy
 
   switch (ctx) {
     case "root":
-      return completeRoot(before, a, pos);
+      return completeRoot(before, a, pos, editing);
     case "table":
       if (before.length === 0) return [...tableSnippets(family), ...docItems(TABLE_BODY_KEYWORDS, "keyword", "table body")];
       if (first === "flags") return docItems(TABLE_FLAGS, "value", "table flag");
@@ -362,14 +377,24 @@ function completeChainProps(before: Token[], block: Block, a: Analysis): Complet
   return [];
 }
 
-function completeRoot(before: Token[], a: Analysis, pos: Position): CompletionItem[] {
+/** `editing`: the block whose header is being edited (never suggested as its own name). */
+function completeRoot(before: Token[], a: Analysis, pos: Position, editing?: Block): CompletionItem[] {
   if (before.length === 0) return [...SNIPPETS_ROOT, ...docItems(TOP_LEVEL_KEYWORDS, "keyword", "command")];
   const first = before[0].text;
   const tableNames = (family?: string) =>
     [...a.tables.values()].filter((t) => !family || t.family === family).map((t) => ({ label: t.name, kind: "table" as const, detail: `table ${t.family} ${t.name}`, sortText: "0" + t.name }));
   const families = () => docItems(FAMILIES, "keyword", "address family");
 
-  if (first === "table" || first === "chain") {
+  if (first === "table") {
+    // `table [family] <name>`: suggest the family, then existing tables of that family
+    // (re-declaring a table extends it), but never the table being edited itself.
+    const others = (family: string) =>
+      tableNames(family).filter((t) => !(editing?.kind === "table" && editing.family === family && editing.name === t.label));
+    if (before.length === 1) return [...families(), ...others("ip")];
+    if (before.length === 2 && FAMILY_NAMES.has(before[1].text)) return others(before[1].text);
+    return [];
+  }
+  if (first === "chain") {
     if (before.length === 1) return [...families(), ...tableNames()];
     if (before.length === 2 && FAMILY_NAMES.has(before[1].text)) return tableNames(before[1].text);
     return [];
